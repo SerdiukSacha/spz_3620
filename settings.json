@@ -1,0 +1,16 @@
+{
+  "tracks": 10000,
+  "sectors": 500,
+  "rpm": 7500,
+  "step": 500,
+  "edge": 10000,
+  "buffers": 10,
+  "left": 3,
+  "middle": 3,
+  "look_limit": 2,
+  "batch": 4,
+  "quantum": 20000,
+  "user": 7000,
+  "syscall": 150,
+  "irq": 50
+}
