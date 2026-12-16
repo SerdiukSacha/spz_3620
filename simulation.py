@@ -131,19 +131,35 @@ class Simulation:
 
     def dispatch(self):
         if self.device is None and self.driver.groups:
-            cmd, delay = self.driver.take()
+            d = self.driver
+            if d.name == "NLOOK":
+                groups = [sorted(c.sector for c in group) for group in d.groups]
+                self.note(f"NLOOK: черги від найстарішої {groups}, ліміт {self.cfg.batch}")
+            cmd, delay = d.take()
+            if d.name == "LOOK":
+                direction = "зростання" if d.direction > 0 else "спадання"
+                reason = " (немає інших доріжок)" if d.streak > self.cfg.look_limit else ""
+                self.note(f"LOOK: {direction}, поспіль на доріжці {d.track}: "
+                          f"{d.streak}, ліміт {self.cfg.look_limit}{reason}")
             self.device = (self.now + delay, cmd)
             self.stats[cmd.kind] += 1
             self.stats["busy"] += delay
             self.note(f"HDD {cmd.kind} {cmd.sector}, доріжка {self.driver.track}, "
                       f"тривалість {delay / 1000:.3f} мс")
 
+    def charge(self, dt):
+        self.budget -= dt
+        if self.budget < 0:
+            self.note(f"P{self.cpu.pid} перевищення кванта {-self.budget} мкс")
+        else:
+            self.note(f"P{self.cpu.pid} залишок кванта {self.budget} мкс")
+
     def interrupt(self):
         _, cmd = self.device
         self.note(f"IRQ після {cmd.kind} {cmd.sector}")
         self.now += self.cfg.irq
         if self.cpu:
-            self.budget -= self.cfg.irq
+            self.charge(self.cfg.irq)
         self.device = None
         cmd.done()
         for _ in range(len(self.waiting)):
@@ -166,7 +182,7 @@ class Simulation:
             dt = min(dt, self.device[0] - self.now)
         self.note(f"P{p.pid} {p.phase} {dt / 1000:.3f} мс")
         self.now += dt
-        self.budget -= dt
+        self.charge(dt)
         p.remaining -= dt
         if self.device and self.device[0] == self.now:
             self.interrupt()

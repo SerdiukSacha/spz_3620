@@ -54,8 +54,11 @@ class Driver:
         self.active = None
 
     def add(self, cmd):
-        if not self.groups or (self.name == "NLOOK" and
-                (self.groups[-1] is self.active or len(self.groups[-1]) >= self.cfg.batch)):
+        # Поповнюємо останню чергу, навіть якщо вона вже обслуговується.
+        # Нові запити не обходять уже створені молодші черги.
+        if not self.groups or (
+            self.name == "NLOOK" and len(self.groups[-1]) >= self.cfg.batch
+        ):
             self.groups.append([])
         self.groups[-1].append(cmd)
 
@@ -69,6 +72,7 @@ class Driver:
 
         choices = queue
         if self.streak >= self.cfg.look_limit:
+            # Якщо інших доріжок немає, продовжуємо без простою.
             choices = [c for c in queue if track(c) != self.track] or queue
         forward = [c for c in choices if (c.sector - self.position) * self.direction >= 0]
         if forward:
